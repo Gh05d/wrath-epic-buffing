@@ -22,6 +22,11 @@ namespace BuffIt2TheLimit {
                ?? new Dictionary<TKey, TValue>();
     }
 
+    // Unit IDs (UnitEntityData.UniqueId) live in five places here: SavedBuffState.Wanted,
+    // the Name of each SavedBuffState.Casters key, the keys of CasterRanks, keys and values
+    // of MountPreference, and the keys of FuryWeaponPreference. A new field that holds a
+    // unit ID must be added to SetupTransfer.MapIds and SetupTransfer.CollectTokens, or
+    // export/import loses it.
     public class SavedBufferState {
 
         [JsonProperty]
