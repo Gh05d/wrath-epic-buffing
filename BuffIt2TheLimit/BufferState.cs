@@ -560,8 +560,14 @@ namespace BuffIt2TheLimit {
 
         public SavedBufferState SavedState;
 
+        // True while the save holds character tokens from an imported setup that still
+        // wait for their character (SetupTransfer). Kept as a flag so the normal case,
+        // no tokens, costs one check per Recalculate.
+        internal bool HasPendingTokens;
+
         public BufferState(SavedBufferState save) {
             this.SavedState = save;
+            HasPendingTokens = SetupTransfer.CollectTokens(save).Count > 0;
         }
 
         // Re-sync cached item credits with the real game inventory.
@@ -622,6 +628,11 @@ namespace BuffIt2TheLimit {
 
         internal void Recalculate(bool updateUi, BuffGroup? priorityGroup = null) {
             Bubble.RefreshGroup();
+            // An imported setup is applied to a character once, when it is first in the
+            // party. This has to happen before the buff list is built and before the
+            // Save() below, so the buffs are rebuilt from the save right away.
+            if (HasPendingTokens && SetupTransfer.ResolvePending(this) > 0)
+                InputDirty = true;
             var group = Bubble.ConfigGroup;
             if (InputDirty || GroupIsDirty(group)) {
                 AbilityCache.Revalidate();

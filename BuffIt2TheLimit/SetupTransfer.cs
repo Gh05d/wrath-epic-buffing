@@ -189,6 +189,17 @@ namespace BuffIt2TheLimit {
             return CompPrefix + unit.OriginalBlueprint.AssetGuid;
         }
 
+        // One unit whose data throws (mod-added, broken blueprint) must not take the
+        // export or the resolution of everybody else down with it: it gets no token.
+        private static string SafeTokenFor(UnitEntityData unit) {
+            try {
+                return TokenFor(unit);
+            } catch (Exception ex) {
+                Main.Error(ex, "SetupTransfer.TokenFor");
+                return null;
+            }
+        }
+
         /// <summary>
         /// Active party, companions in reserve and the pets of both, independent of
         /// the "show reserve" setting. Each character is followed by its pets.
@@ -262,7 +273,7 @@ namespace BuffIt2TheLimit {
 
                 var tokenById = new Dictionary<string, string>();
                 foreach (var unit in AllPartyUnits())
-                    tokenById[unit.UniqueId] = TokenFor(unit);
+                    tokenById[unit.UniqueId] = SafeTokenFor(unit);
                 // Tokens still waiting from an earlier import pass through, so a re-shared
                 // setup keeps them. IDs of units that are gone cannot be named and are dropped.
                 MapIds(setup, id => tokenById.TryGetValue(id, out var token) ? token : IsToken(id) ? id : null);
@@ -295,6 +306,133 @@ namespace BuffIt2TheLimit {
                 GameLog("setup-export-failed".i8(), Color.red);
                 return null;
             }
+        }
+
+        /// <summary>
+        /// Replaces the tokens whose character is in the party (active, reserve, pets)
+        /// by that character's UniqueId. Returns how many tokens were used up. A token
+        /// is applied once: afterwards it is gone from the save. The caller rebuilds the
+        /// buff list from the save before the next Save().
+        /// </summary>
+        public static int ResolvePending(BufferState state) {
+            var save = state?.SavedState;
+            if (save == null) return 0;
+            try {
+                var pending = CollectTokens(save);
+                if (pending.Count == 0) {
+                    state.HasPendingTokens = false;
+                    return 0;
+                }
+                var units = AllPartyUnits();
+                var matched = FirstWins(units.Select(u => new KeyValuePair<string, string>(SafeTokenFor(u), u.UniqueId)))
+                    .Where(kv => pending.Contains(kv.Key))
+                    .ToDictionary(kv => kv.Key, kv => kv.Value);
+                if (matched.Count == 0) return 0;
+
+                MapIds(save, id => matched.TryGetValue(id, out var unitId) ? unitId : id);
+
+                // A mount preference waits until rider and pet are both there, so a
+                // matched token can still be in the save: count what really went away.
+                var left = CollectTokens(save);
+                state.HasPendingTokens = left.Count > 0;
+                int resolved = 0;
+                foreach (var kv in matched) {
+                    if (left.Contains(kv.Key)) continue;
+                    resolved++;
+                    var name = units.FirstOrDefault(u => u.UniqueId == kv.Value)?.CharacterName;
+                    Main.Log($"[Import] resolved {kv.Key} → {name}");
+                }
+                return resolved;
+            } catch (Exception ex) {
+                // Never block the buff window; the tokens wait until the next game load.
+                Main.Error(ex, "[Import] resolving tokens");
+                state.HasPendingTokens = false;
+                return 0;
+            }
+        }
+
+        /// <summary>
+        /// Replaces the current setup by the one in the file. A file that is not a
+        /// setup of this format changes nothing. The old settings file is copied to
+        /// bi2tl-&lt;GameId&gt;.backup-&lt;time&gt;.json first. Returns true when the setup was replaced.
+        /// </summary>
+        public static bool Import(string path) {
+            var fileName = Path.GetFileName(path);
+            SetupFile file = null;
+            string reason = null;
+            var controller = GlobalBubbleBuffer.Instance?.SpellbookController;
+            if (controller?.state == null) {
+                reason = "the buff state is not loaded";
+            } else {
+                try {
+                    using var reader = File.OpenText(path);
+                    using var json = new JsonTextReader(reader);
+                    file = JsonSerializer.CreateDefault().Deserialize<SetupFile>(json);
+                } catch (Exception ex) {
+                    reason = $"{ex.GetType().Name}: {ex.Message}";
+                }
+                if (reason == null) {
+                    if (file == null) reason = "the file is empty";
+                    else if (file.Format != FormatName) reason = $"Format is \"{file.Format}\", expected \"{FormatName}\"";
+                    else if (file.FormatVersion > FormatVersion) reason = $"FormatVersion {file.FormatVersion} is newer than {FormatVersion}";
+                    else if (file.Setup == null) reason = "no Setup in the file";
+                }
+            }
+            if (reason != null) {
+                Main.Log($"[Import] rejected {fileName}: {reason}");
+                GameLog(string.Format("setup-import-rejected".i8(), fileName), Color.red);
+                return false;
+            }
+
+            try {
+                Normalize(file.Setup);
+
+                // Flush what is in memory, then keep a copy of the setup that is about to go.
+                controller.state.Save();
+                var settingsPath = BubbleBuffSpellbookController.SettingsPath;
+                var backup = settingsPath.Substring(0, settingsPath.Length - ".json".Length)
+                    + $".backup-{DateTime.Now:yyyy-MM-dd-HHmmss}.json";
+                File.Copy(settingsPath, backup, true);
+
+                int applied = controller.ReloadAfterImport(file.Setup);
+
+                var present = new HashSet<string>(AllPartyUnits().Select(SafeTokenFor));
+                var waiting = CollectTokens(file.Setup).Where(t => !present.Contains(t)).Select(DisplayName)
+                    .Distinct().OrderBy(n => n, StringComparer.CurrentCulture).ToList();
+                Main.Log($"[Import] {fileName}: applied {applied}, waiting {waiting.Count}, backup {Path.GetFileName(backup)}");
+                GameLog(string.Format("setup-import-done".i8(), applied,
+                    waiting.Count == 0 ? "setup-import-none-waiting".i8() : string.Join(", ", waiting)), Color.blue);
+                return true;
+            } catch (Exception ex) {
+                Main.Error(ex, $"[Import] {fileName} failed");
+                GameLog(string.Format("setup-import-rejected".i8(), fileName), Color.red);
+                return false;
+            }
+        }
+
+        /// <summary>A hand-edited file may leave collections out; the rest of the mod expects them.</summary>
+        internal static void Normalize(SavedBufferState s) {
+            s.Buffs ??= new();
+            foreach (var key in s.Buffs.Where(kv => kv.Value == null).Select(kv => kv.Key).ToList())
+                s.Buffs.Remove(key);
+            foreach (var buff in s.Buffs.Values) {
+                buff.Wanted ??= new();
+                buff.Wanted.Remove(null);
+                buff.Casters ??= new();
+                foreach (var key in buff.Casters.Keys.ToList()) {
+                    if (key.Name == null)
+                        buff.Casters.Remove(key);
+                    else if (buff.Casters[key] == null)
+                        buff.Casters[key] = new SavedCasterState();
+                }
+            }
+            s.CasterRanks ??= new();
+            s.MountPreference ??= new();
+            foreach (var rider in s.MountPreference.Where(kv => kv.Value == null).Select(kv => kv.Key).ToList())
+                s.MountPreference.Remove(rider);
+            s.FuryWeaponPreference ??= new();
+            s.ShortcutKeys ??= new();
+            s.Version = 1;
         }
 
         internal static SavedBufferState DeepCopy(SavedBufferState s) =>

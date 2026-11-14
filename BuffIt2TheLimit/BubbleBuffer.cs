@@ -2861,6 +2861,45 @@ namespace BuffIt2TheLimit {
             }
         }
 
+        /// <summary>
+        /// Makes an imported setup the live one: swaps the save, applies the tokens of
+        /// the characters that are here, writes the settings file and rebuilds buff
+        /// list and window from it. Returns how many characters got their setup now.
+        /// Nothing may call state.Save() between the swap and the rebuild: Save()
+        /// writes the old in-memory buffs into the save.
+        /// </summary>
+        internal int ReloadAfterImport(SavedBufferState imported) {
+            save = imported;
+            state.SavedState = imported;
+            state.HasPendingTokens = true;
+            int applied = SetupTransfer.ResolvePending(state);
+            state.HasPendingTokens = SetupTransfer.CollectTokens(imported).Count > 0;
+
+            using (var settingsWriter = File.CreateText(SettingsPath)) {
+                JsonSerializer.CreateDefault().Serialize(settingsWriter, imported);
+            }
+
+            state.InputDirty = true;
+            state.Recalculate(false);
+            // The click that started the import comes from a button inside the window,
+            // so the window is rebuilt one frame later, not inside that callback.
+            if (WindowCreated && Root != null)
+                StartCoroutine(RebuildWindowNextFrame());
+            return applied;
+        }
+
+        private IEnumerator RebuildWindowNextFrame() {
+            yield return null;
+            if (Root == null) yield break;
+            bool wasOpen = Root.activeSelf;
+            foreach (Transform child in Root.transform) {
+                GameObject.Destroy(child.gameObject);
+            }
+            WindowCreated = false;
+            if (wasOpen)
+                ShowBuffWindow();
+        }
+
         private void ShowBuffWindow() {
             Bubble.RefreshGroup();
 
