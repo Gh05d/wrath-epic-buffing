@@ -1062,7 +1062,9 @@ namespace BuffIt2TheLimit {
                 Coroutine exportRevertCo = null;
                 IEnumerator RevertExportText() {
                     yield return new WaitForSecondsRealtime(3f);
-                    exportText.text = "setup-export".i8();
+                    // The button may be gone by now (window rebuilt after an import)
+                    if (exportText != null)
+                        exportText.text = "setup-export".i8();
                     exportRevertCo = null;
                 }
 
