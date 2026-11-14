@@ -50,7 +50,7 @@
   - `public static string DisplayName(string token)` — for messages.
   - `public static string SelfTest()` — `#if DEBUG` only; returns `"PASS n/n"` or `"FAIL: <case names>"` and logs each case with prefix `[SetupTransfer.SelfTest]`.
 
-- [ ] **Step 1: Write the self-test first** (`SelfTest()`), building `SavedBufferState` objects in memory, no game objects. Cases and assertions:
+- [x] **Step 1: Write the self-test first** (`SelfTest()`), building `SavedBufferState` objects in memory, no game objects. Cases and assertions:
   - `roundtrip`: one `SavedBuffState` with `Wanted {"a","b"}`, caster key `Name "a"`, `CasterRanks {"a":2}`, `MountPreference {"a":"p"}`, `FuryWeaponPreference {"a":"w-guid"}`; map `a→@main, b→@comp:x, p→@pet:y|@main`, then the inverse map → every site equals the start again, and `FuryWeaponPreference["a"] == "w-guid"` (its value is not an ID and is never mapped).
   - `drop-null`: map `b→null` → `Wanted` has no `b`; a caster key with `Name "b"` and `CasterRanks["b"]` are gone.
   - `collision-existing-wins`: `CasterRanks {"@main":5, "real":1}`, map `@main→real` → `CasterRanks == {"real":1}`. Same for a `Casters` key collision (existing `SavedCasterState` object reference stays) and `FuryWeaponPreference`.
@@ -59,14 +59,14 @@
   - `duplicate-token-first-wins`: the helper that inverts `(unit id, token)` pairs into `token → id` keeps the first pair for a repeated token.
   - `mount-waits-for-both`: `MountPreference {"@main":"@pet:y|@main"}`, map `@main→real` only → entry unchanged (`{"@main": "@pet:y|@main"}`); with both mapped → `{"real":"petid"}`.
   - `collect`: `CollectTokens` returns exactly the tokens present over all five sites.
-- [ ] **Step 2: Implement `MapIds`, `IsToken`, `CollectTokens`** and the pair-inverting helper `internal static Dictionary<string, string> FirstWins(IEnumerable<KeyValuePair<string, string>> tokenToId)`.
+- [x] **Step 2: Implement `MapIds`, `IsToken`, `CollectTokens`** and the pair-inverting helper `internal static Dictionary<string, string> FirstWins(IEnumerable<KeyValuePair<string, string>> tokenToId)`.
   Rules the signature does not determine: `CasterKey` is a class used as dictionary key, so build a new dictionary with new `CasterKey` objects (`Name` mapped, `Spellbook`/`SourceType` copied) instead of mutating keys. Process entries whose key is unchanged by `map` first, then changed ones, so "existing wins" does not depend on dictionary order. `MountPreference`: map key and value together; if exactly one of the two is a token that `map` leaves unchanged while the other changes, keep the whole entry unchanged. `null` dictionaries or sets in `s` are treated as empty and left `null`.
-- [ ] **Step 3: Implement `TokenFor`, `AllPartyUnits`, `DisplayName`.**
+- [x] **Step 3: Implement `TokenFor`, `AllPartyUnits`, `DisplayName`.**
   `TokenFor`: `unit == Game.Instance.Player.MainCharacter.Value` → `@main`; `unit.Get<UnitPartPet>()` not null → `@pet:<unit.OriginalBlueprint.AssetGuid>|<TokenFor(part.Master)>` (owner part empty when `Master` is null); `unit.IsCustomCompanion()` → `@merc:<unit.CharacterName>`; else `@comp:<unit.OriginalBlueprint.AssetGuid>`. Pets are reached through `UnitPartPetMaster.Pets` (`petRef.Entity`, skip null), as `Bubble.RefreshGroup` does.
   `DisplayName`: `@main` → main character's name; `@merc:x` → `x`; `@comp:<guid>` → `ResourcesLibrary.TryGetBlueprint<BlueprintUnit>(guid)?.CharacterName`, falling back to the token; `@pet:<guid>|<owner>` → `"<pet blueprint name> (<DisplayName(owner)>)"`.
-- [ ] **Step 4: Add the comment on `SavedBufferState`:** any field holding a unit `UniqueId` must be added to `SetupTransfer.MapIds` and `CollectTokens`, listing the five current sites.
-- [ ] **Step 5: Build.** Expected: `0 Error(s)`.
-- [ ] **Step 6: Commit** `feat(setup-transfer): portable character tokens and ID mapping`.
+- [x] **Step 4: Add the comment on `SavedBufferState`:** any field holding a unit `UniqueId` must be added to `SetupTransfer.MapIds` and `CollectTokens`, listing the five current sites.
+- [x] **Step 5: Build.** Expected: `0 Error(s)`.
+- [x] **Step 6: Commit** `feat(setup-transfer): portable character tokens and ID mapping`.
 
 ### Task 2: Export
 
@@ -82,10 +82,10 @@
   - `internal static SavedBufferState DeepCopy(SavedBufferState s)` — serialize then deserialize with `JsonSerializer.CreateDefault()`.
   - `internal static void GameLog(string text, Color color)` — one message in the common game log, pattern from `BuffExecutor.cs:210-213`, wrapped in try/catch, also `Main.Log`.
 
-- [ ] **Step 1: Implement `Export()`** in the spec's order: `state.Save()` (non-shallow) → `DeepCopy` → build `UniqueId → token` from `AllPartyUnits()` → `MapIds` with: known ID → token, `IsToken(id)` → `id`, anything else → `null` → write the wrapper (indented JSON) → `GameLog("[Buff It 2 The Limit] " + string.Format("setup-export-done".i8(), fileName), Color.blue)` and `Main.Log("[Export] wrote <path>, <n> characters, <m> buffs")`.
+- [x] **Step 1: Implement `Export()`** in the spec's order: `state.Save()` (non-shallow) → `DeepCopy` → build `UniqueId → token` from `AllPartyUnits()` → `MapIds` with: known ID → token, `IsToken(id)` → `id`, anything else → `null` → write the wrapper (indented JSON) → `GameLog("[Buff It 2 The Limit] " + string.Format("setup-export-done".i8(), fileName), Color.blue)` and `Main.Log("[Export] wrote <path>, <n> characters, <m> buffs")`.
   `state` is `GlobalBubbleBuffer.Instance.SpellbookController.state`; return `null` with a logged error when it is missing. `ModVersion` = `ModSettings.ModEntry.Info.Version`. File name: main character's name with every `Path.GetInvalidFileNameChars()` character replaced by `_`, then `-` + `DateTime.Now.ToString("yyyy-MM-dd-HHmm")` + `.json`. Create `ExportsDir` if missing.
-- [ ] **Step 2: Build.** Expected: `0 Error(s)`.
-- [ ] **Step 3: Commit** `feat(setup-transfer): export the setup with portable tokens`.
+- [x] **Step 2: Build.** Expected: `0 Error(s)`.
+- [x] **Step 3: Commit** `feat(setup-transfer): export the setup with portable tokens`.
 
 ### Task 3: Import and resolution
 
@@ -103,18 +103,18 @@
   - `internal static void SetupTransfer.Normalize(SavedBufferState s)` — replaces `null` `Buffs`, `CasterRanks`, `MountPreference`, `FuryWeaponPreference`, `ShortcutKeys` and each buff's `Wanted`/`Casters` with empty instances; sets `Version = 1`.
   - `internal void BubbleBuffSpellbookController.ReloadAfterImport(SavedBufferState imported)`.
 
-- [ ] **Step 1: `ResolvePending`.** Build `token → UniqueId` from `AllPartyUnits()` through `FirstWins`; keep only tokens that are in `CollectTokens(state.SavedState)`; none → return 0. Otherwise `MapIds` with: token in the map → its ID, everything else → itself. Recompute `state.HasPendingTokens`. Do not call `Save()` here; the caller does (see Step 2).
-- [ ] **Step 2: Hook in `BufferState.Recalculate`**, directly after `Bubble.RefreshGroup();` and before the `InputDirty || GroupIsDirty` check:
+- [x] **Step 1: `ResolvePending`.** Build `token → UniqueId` from `AllPartyUnits()` through `FirstWins`; keep only tokens that are in `CollectTokens(state.SavedState)`; none → return 0. Otherwise `MapIds` with: token in the map → its ID, everything else → itself. Recompute `state.HasPendingTokens`. Do not call `Save()` here; the caller does (see Step 2).
+- [x] **Step 2: Hook in `BufferState.Recalculate`**, directly after `Bubble.RefreshGroup();` and before the `InputDirty || GroupIsDirty` check:
   ```csharp
   if (HasPendingTokens && SetupTransfer.ResolvePending(this) > 0)
       InputDirty = true;   // rebuild the buff list from the save before the Save() at the end of this method
   ```
   This is the only resolution site besides import: `Recalculate` runs on window open, on every execute and after `HandlePartyChanged` marked the input dirty, and it is the first thing that runs on a freshly loaded save. The rebuild (`RecalculateAvailableBuffs` → `InitialiseFromSave`) happens before the method's final `Save()`, which satisfies the spec's ordering constraint.
-- [ ] **Step 3: `Import(path)`.** Read and deserialize `SetupFile`; on `JsonException`/`IOException`, `Format != FormatName`, `FormatVersion > FormatVersion` constant or `Setup == null`: `GameLog(..."setup-import-rejected".i8()..., Color.red)`, `Main.Log("[Import] rejected <file>: <reason>")`, return `false` — before any write. Then: `Normalize(Setup)`; copy `SettingsPath` to the backup name if it exists; call `controller.ReloadAfterImport(Setup)`; `GameLog` with `string.Format("setup-import-done".i8(), applied, waitingNames)` where `applied` is the count from `ResolvePending` and `waitingNames` the `DisplayName` of every remaining token's character, comma-separated, or `"setup-import-none-waiting".i8()` when there is none. A `@pet` token counts as its own character. `Main.Log("[Import] <file>: applied <n>, waiting <m>")`.
-- [ ] **Step 4: `ReloadAfterImport(imported)`** in the controller: `save = imported; state.SavedState = imported;` → `state.HasPendingTokens = …` → `applied = SetupTransfer.ResolvePending(state)` → write `imported` to `SettingsPath` with the same serializer call as `BufferState.Save` → `state.InputDirty = true`. If the window exists, start a coroutine that waits one frame, destroys `Root`'s children, sets `WindowCreated = false` and calls `ShowBuffWindow()` (the pattern already used there for a changed party size); the settings toggles are rebuilt from the imported globals that way. Without a window (gamepad host) just `state.Recalculate(false)`. Return `applied` to `Import` (out parameter or return value).
+- [x] **Step 3: `Import(path)`.** Read and deserialize `SetupFile`; on `JsonException`/`IOException`, `Format != FormatName`, `FormatVersion > FormatVersion` constant or `Setup == null`: `GameLog(..."setup-import-rejected".i8()..., Color.red)`, `Main.Log("[Import] rejected <file>: <reason>")`, return `false` — before any write. Then: `Normalize(Setup)`; copy `SettingsPath` to the backup name if it exists; call `controller.ReloadAfterImport(Setup)`; `GameLog` with `string.Format("setup-import-done".i8(), applied, waitingNames)` where `applied` is the count from `ResolvePending` and `waitingNames` the `DisplayName` of every remaining token's character, comma-separated, or `"setup-import-none-waiting".i8()` when there is none. A `@pet` token counts as its own character. `Main.Log("[Import] <file>: applied <n>, waiting <m>")`.
+- [x] **Step 4: `ReloadAfterImport(imported)`** in the controller: `save = imported; state.SavedState = imported;` → `state.HasPendingTokens = …` → `applied = SetupTransfer.ResolvePending(state)` → write `imported` to `SettingsPath` with the same serializer call as `BufferState.Save` → `state.InputDirty = true`. If the window exists, start a coroutine that waits one frame, destroys `Root`'s children, sets `WindowCreated = false` and calls `ShowBuffWindow()` (the pattern already used there for a changed party size); the settings toggles are rebuilt from the imported globals that way. Without a window (gamepad host) just `state.Recalculate(false)`. Return `applied` to `Import` (out parameter or return value).
   Nothing may call `state.Save()` between replacing `SavedState` and the rebuild: `Save()` writes the old in-memory `BubbleBuff` objects into the save.
-- [ ] **Step 5: Build.** Expected: `0 Error(s)`.
-- [ ] **Step 6: Commit** `feat(setup-transfer): import with backup, one-time token resolution`.
+- [x] **Step 5: Build.** Expected: `0 Error(s)`.
+- [x] **Step 6: Commit** `feat(setup-transfer): import with backup, one-time token resolution`.
 
 ### Task 4: Buttons and texts
 
@@ -126,7 +126,7 @@
 **Interfaces:**
 - Consumes: `SetupTransfer.Export()`, `SetupTransfer.Import(string)`, `SetupTransfer.ExportsDir`.
 
-- [ ] **Step 1: Locale keys** (English texts; translate for the other four, technical terms stay English in de_DE):
+- [x] **Step 1: Locale keys** (English texts; translate for the other four, technical terms stay English in de_DE):
   - `setup-export`: "Export setup"
   - `setup-export-tooltip`: "Writes your whole buff setup to a file in Mods/BuffIt2TheLimit/Exports. Use it to carry the setup to another playthrough or to share it."
   - `setup-export-done`: "Setup exported: {0}"
@@ -140,13 +140,15 @@
   - `setup-import-done`: "Setup imported. Applied to {0} characters; waiting for: {1}"
   - `setup-import-none-waiting`: "nobody"
   Insert after the `settings-clear-all-tooltip` line in each file; verify BOM (`head -c3 | od -An -tx1`), JSON validity and equal key counts in all five.
-- [ ] **Step 2: Export button.** `MakeButton("setup-export".i8(), scrollContent)` with tooltip; click → `SetupTransfer.Export()`; the button text shows `setup-export-done` with the file name (or `setup-export-failed`) for 3 s, then reverts (coroutine pattern of the clear-all button).
-- [ ] **Step 3: Import button and file rows.** `MakeButton("setup-import".i8(), scrollContent)`; click toggles up to 8 file rows placed directly below it in the grid (`SetSiblingIndex`), rebuilt on every open: `Directory.GetFiles(ExportsDir, "*.json")` ordered by `File.GetLastWriteTime` descending; row label = file name without extension; no files or no folder → one row with `setup-import-empty` that does nothing. Each row carries the tooltip `setup-import-warning`. First click on a row sets its label to `setup-import-confirm` for 3 s; a second click within that time calls `SetupTransfer.Import(path)`. Rows are created inactive-safe: they are destroyed only when the list is closed or rebuilt by a click on the Import button, never by a click on themselves.
-- [ ] **Step 4: README.** A short section "Export and import a setup": where the buttons are, the folder `Mods/BuffIt2TheLimit/Exports`, that import replaces the setup and writes a backup to `UserSettings`, that characters not in the party get their setup when they join.
-- [ ] **Step 5: Build.** Expected: `0 Error(s)`.
-- [ ] **Step 6: Commit** `feat(ui): export and import buttons in the settings panel`.
+- [x] **Step 2: Export button.** `MakeButton("setup-export".i8(), scrollContent)` with tooltip; click → `SetupTransfer.Export()`; the button text shows `setup-export-done` with the file name (or `setup-export-failed`) for 3 s, then reverts (coroutine pattern of the clear-all button).
+- [x] **Step 3: Import button and file rows.** `MakeButton("setup-import".i8(), scrollContent)`; click toggles up to 8 file rows placed directly below it in the grid (`SetSiblingIndex`), rebuilt on every open: `Directory.GetFiles(ExportsDir, "*.json")` ordered by `File.GetLastWriteTime` descending; row label = file name without extension; no files or no folder → one row with `setup-import-empty` that does nothing. Each row carries the tooltip `setup-import-warning`. First click on a row sets its label to `setup-import-confirm` for 3 s; a second click within that time calls `SetupTransfer.Import(path)`. Rows are created inactive-safe: they are destroyed only when the list is closed or rebuilt by a click on the Import button, never by a click on themselves.
+- [x] **Step 4: README.** A short section "Export and import a setup": where the buttons are, the folder `Mods/BuffIt2TheLimit/Exports`, that import replaces the setup and writes a backup to `UserSettings`, that characters not in the party get their setup when they join.
+- [x] **Step 5: Build.** Expected: `0 Error(s)`.
+- [x] **Step 6: Commit** `feat(ui): export and import buttons in the settings panel`.
 
 ### Task 5: In-game verification (Deck, DevBridge)
+
+**Status 2026-11-14:** Tasks 1-4 are implemented and committed (6f4e932, a759bea, 3530552, f7505c8 and the follow-up fix). Deviation: the locale keys of Task 4 Step 1 went in with Task 2, because `Export()` already reads two of them. The nine self-test cases pass off-game (the pure mapping code compiled with stub save types on .NET 8); the in-game run below is still open, the Deck was in use.
 
 Needs the Deck free (check for a running game and ask the user first). Skill: `pathfinder-mods/.claude/skills/testing-mods-in-game/SKILL.md`. Deploy with `timeout 240 ./deploy.sh`.
 
