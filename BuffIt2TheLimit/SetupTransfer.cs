@@ -1,11 +1,17 @@
+using BuffIt2TheLimit.Config;
 using Kingmaker;
 using Kingmaker.Blueprints;
 using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UI.Models.Log.CombatLog_ThreadSystem;
+using Kingmaker.UI.Models.Log.CombatLog_ThreadSystem.LogThreads.Common;
 using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.Parts;
+using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using UnityEngine;
 
 namespace BuffIt2TheLimit {
 
@@ -22,7 +28,27 @@ namespace BuffIt2TheLimit {
     /// then replaced once (ResolvePending). On a collision with an entry the user
     /// made in the meantime, the user's entry wins.
     /// </summary>
+    /// <summary>The export file: a SavedBufferState with tokens instead of unit IDs, plus a header.</summary>
+    public class SetupFile {
+        [JsonProperty]
+        public string Format;
+        [JsonProperty]
+        public int FormatVersion;
+        [JsonProperty]
+        public string ModVersion;
+        [JsonProperty]
+        public string ExportedFrom;
+        [JsonProperty]
+        public SavedBufferState Setup;
+    }
+
     public static class SetupTransfer {
+
+        public const string FormatName = "bi2tl-setup";
+        public const int FormatVersion = 1;
+        private const string LogPrefix = "[Buff It 2 The Limit] ";
+
+        public static string ExportsDir => Path.Combine(ModSettings.ModEntry.Path, "Exports");
 
         public const string TokenPrefix = "@";
         private const string MainToken = "@main";
@@ -219,6 +245,71 @@ namespace BuffIt2TheLimit {
         private static string BlueprintName(string guid) {
             var name = ResourcesLibrary.TryGetBlueprint<BlueprintUnit>(guid)?.CharacterName;
             return string.IsNullOrEmpty(name) ? null : name;
+        }
+
+        /// <summary>
+        /// Writes the whole setup to Exports/&lt;main character&gt;-&lt;date&gt;.json with tokens
+        /// instead of unit IDs. Returns the path, or null when it failed.
+        /// </summary>
+        public static string Export() {
+            try {
+                var state = GlobalBubbleBuffer.Instance?.SpellbookController?.state;
+                if (state == null)
+                    throw new InvalidOperationException("the buff state is not loaded");
+
+                state.Save();
+                var setup = DeepCopy(state.SavedState);
+
+                var tokenById = new Dictionary<string, string>();
+                foreach (var unit in AllPartyUnits())
+                    tokenById[unit.UniqueId] = TokenFor(unit);
+                // Tokens still waiting from an earlier import pass through, so a re-shared
+                // setup keeps them. IDs of units that are gone cannot be named and are dropped.
+                MapIds(setup, id => tokenById.TryGetValue(id, out var token) ? token : IsToken(id) ? id : null);
+
+                var mainName = Game.Instance.Player.MainCharacter.Value?.CharacterName;
+                if (string.IsNullOrWhiteSpace(mainName)) mainName = "setup";
+                var file = new SetupFile {
+                    Format = FormatName,
+                    FormatVersion = FormatVersion,
+                    ModVersion = ModSettings.ModEntry.Info.Version,
+                    ExportedFrom = mainName,
+                    Setup = setup,
+                };
+
+                var safeName = string.Join("_", mainName.Split(Path.GetInvalidFileNameChars()));
+                var fileName = $"{safeName}-{DateTime.Now:yyyy-MM-dd-HHmm}.json";
+                Directory.CreateDirectory(ExportsDir);
+                var path = Path.Combine(ExportsDir, fileName);
+                using (var writer = File.CreateText(path)) {
+                    var serializer = JsonSerializer.CreateDefault();
+                    serializer.Formatting = Formatting.Indented;
+                    serializer.Serialize(writer, file);
+                }
+
+                Main.Log($"[Export] wrote {path}, {tokenById.Count} characters, {setup.Buffs.Count} buffs");
+                GameLog(string.Format("setup-export-done".i8(), fileName), Color.blue);
+                return path;
+            } catch (Exception ex) {
+                Main.Error(ex, "[Export] failed");
+                GameLog("setup-export-failed".i8(), Color.red);
+                return null;
+            }
+        }
+
+        internal static SavedBufferState DeepCopy(SavedBufferState s) =>
+            JsonConvert.DeserializeObject<SavedBufferState>(JsonConvert.SerializeObject(s));
+
+        /// <summary>One line in the game's message log, and in the mod log.</summary>
+        internal static void GameLog(string text, Color color) {
+            Main.Log(text);
+            try {
+                var message = new CombatLogMessage(LogPrefix + text, color, PrefixIcon.None);
+                var messageLog = LogThreadService.Instance.m_Logs[LogChannelType.Common].First(x => x is MessageLogThread);
+                messageLog.AddMessage(message);
+            } catch (Exception ex) {
+                Main.Error(ex, "SetupTransfer.GameLog");
+            }
         }
 
 #if DEBUG
