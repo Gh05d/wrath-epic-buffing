@@ -1050,6 +1050,102 @@ namespace BuffIt2TheLimit {
                 });
             }
 
+            // Export and import of the whole setup (SetupTransfer)
+            {
+                var noInfo = new TooltipConfig { InfoCallPCMethod = InfoCallPCMethod.None };
+
+                var exportButton = MakeButton("setup-export".i8(), scrollContent);
+                var exportText = exportButton.GetComponentInChildren<TextMeshProUGUI>();
+                var exportBtn = exportButton.GetComponentInChildren<OwlcatButton>();
+                exportBtn.SetTooltip(new TooltipTemplateSimple("setup-export".i8(), "setup-export-tooltip".i8()), noInfo);
+
+                Coroutine exportRevertCo = null;
+                IEnumerator RevertExportText() {
+                    yield return new WaitForSecondsRealtime(3f);
+                    exportText.text = "setup-export".i8();
+                    exportRevertCo = null;
+                }
+
+                exportBtn.OnLeftClick.AddListener(() => {
+                    if (exportRevertCo != null) StopCoroutine(exportRevertCo);
+                    var path = SetupTransfer.Export();
+                    exportText.text = path != null
+                        ? string.Format("setup-export-done".i8(), System.IO.Path.GetFileNameWithoutExtension(path))
+                        : "setup-export-failed".i8();
+                    exportRevertCo = StartCoroutine(RevertExportText());
+                });
+
+                var importButton = MakeButton("setup-import".i8(), scrollContent);
+                var importBtn = importButton.GetComponentInChildren<OwlcatButton>();
+                importBtn.SetTooltip(new TooltipTemplateSimple("setup-import".i8(), "setup-import-tooltip".i8()), noInfo);
+
+                // The file list opens below the button: one row per file, newest first.
+                // Rows are only destroyed by a click on the Import button, never by a
+                // click on themselves (gotchas-ui: no Destroy inside the own callback).
+                var fileRows = new List<GameObject>();
+                const int maxFileRows = 8;
+
+                importBtn.OnLeftClick.AddListener(() => {
+                    bool wasOpen = fileRows.Count > 0;
+                    foreach (var row in fileRows)
+                        GameObject.Destroy(row);
+                    fileRows.Clear();
+                    if (wasOpen) return;
+
+                    var files = new List<string>();
+                    try {
+                        if (Directory.Exists(SetupTransfer.ExportsDir)) {
+                            files = Directory.GetFiles(SetupTransfer.ExportsDir, "*.json")
+                                .OrderByDescending(f => File.GetLastWriteTime(f))
+                                .Take(maxFileRows).ToList();
+                        }
+                    } catch (Exception ex) {
+                        Main.Error(ex, "listing setup files");
+                    }
+
+                    int siblingIndex = importButton.transform.GetSiblingIndex();
+                    if (files.Count == 0) {
+                        var emptyRow = MakeButton("setup-import-empty".i8(), scrollContent);
+                        emptyRow.transform.SetSiblingIndex(++siblingIndex);
+                        fileRows.Add(emptyRow);
+                        return;
+                    }
+
+                    foreach (var file in files) {
+                        var path = file;
+                        var label = System.IO.Path.GetFileNameWithoutExtension(path);
+                        var row = MakeButton(label, scrollContent);
+                        row.transform.SetSiblingIndex(++siblingIndex);
+                        fileRows.Add(row);
+
+                        var rowText = row.GetComponentInChildren<TextMeshProUGUI>();
+                        var rowBtn = row.GetComponentInChildren<OwlcatButton>();
+                        rowBtn.SetTooltip(new TooltipTemplateSimple(label, "setup-import-warning".i8()), noInfo);
+
+                        // Two clicks, like "Clear all assignments": import replaces the setup.
+                        float confirmDeadline = -1f;
+                        IEnumerator RevertRowText() {
+                            yield return new WaitForSecondsRealtime(3f);
+                            // The row may be gone by now (list closed, window rebuilt after an import)
+                            if (rowText != null && Time.unscaledTime > confirmDeadline)
+                                rowText.text = label;
+                        }
+
+                        rowBtn.OnLeftClick.AddListener(() => {
+                            if (Time.unscaledTime <= confirmDeadline) {
+                                confirmDeadline = -1f;
+                                rowText.text = label;
+                                SetupTransfer.Import(path);
+                            } else {
+                                confirmDeadline = Time.unscaledTime + 3f;
+                                rowText.text = "setup-import-confirm".i8();
+                                StartCoroutine(RevertRowText());
+                            }
+                        });
+                    }
+                });
+            }
+
             var b = toggleSettings.GetComponent<OwlcatButton>();
             b.SetTooltip(new TooltipTemplateSimple("settings".i8(), "settings-toggle".i8()), new TooltipConfig {
                 InfoCallPCMethod = InfoCallPCMethod.None,

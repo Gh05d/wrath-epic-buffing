@@ -9,6 +9,7 @@ A fork of [factubsio's BubbleBuffs](https://github.com/factubsio/BubbleBuffs) �
 - **Cast on Combat Start** — Mark buffs to fire automatically when combat begins, or flip the global "Cast all buffs on combat start" switch in the settings panel to fire every configured buff without marking each one. Optional Skip-Animations mode casts instantly so you don't lose the surprise round to animation time.
 - **Reserve companion support** — Configure buffs for characters who aren't in your active party. When they swap in, their buff configuration travels with them.
 - **Smart casting** — Extend Rod metamagic auto-pick, Bypass Arcane Spell Failure when prebuffing out of combat, Brownfur Transmuter (Share Transmutation), Azata Zippy Magic, Powerful Change, Magic Deceiver fused spells, Magic Weapon (EnhanceWeapon), and crafted-item caster levels all handled correctly.
+- **Export and import** — Write your whole buff setup to a file and load it in another playthrough, or share it with other players. Characters are matched by who they are, not by save-specific IDs.
 - **Multi-group assignment** — One buff can belong to Normal, Quick, and Important groups simultaneously.
 - **Customizable keyboard shortcuts** — Bind each buff group and the buff menu to a keyboard shortcut with modifier-key support.
 - **Quick open button** — HUD button jumps straight into buff configuration without navigating the spellbook.
@@ -22,6 +23,17 @@ A fork of [factubsio's BubbleBuffs](https://github.com/factubsio/BubbleBuffs) �
 Buff It 2 The Limit adds an in-game option to spellbooks to create buff routines. Configure which buffs to cast on which party members, then execute entire buff sequences with a single click.
 
 Original mod by [factubsio](https://github.com/factubsio/BubbleBuffs) — download the original from [Nexus Mods](https://www.nexusmods.com/pathfinderwrathoftherighteous/mods/195).
+
+## Export and import a setup
+
+The settings panel of the buff window (gear button, bottom right) has two buttons at the end of the list:
+
+- **Export setup** writes everything you configured (targets, casters, groups, per-buff options and the global settings) to `Mods/BuffIt2TheLimit/Exports/<main character>-<date>.json`.
+- **Import setup** lists the files in that folder, newest first. Click a file twice to load it. To use a setup someone shared with you, put the file into that folder first.
+
+Import replaces your current setup. The old one is copied to `Mods/BuffIt2TheLimit/UserSettings/bi2tl-<game id>.backup-<time>.json` before anything changes; rename it over `bi2tl-<game id>.json` to go back.
+
+Characters are matched by who they are: the main character, story companions by character, mercenaries by name, pets by type and owner. A companion who is not in your party yet gets the imported setup when they join, once. What you change afterwards is never overwritten.
 
 ## Known mod interactions
 
