@@ -36,12 +36,30 @@ jobs:
       - name: Get zip filename, version and description
         env:
           GH_TOKEN: ${{ github.token }}
+          NEXUS_DESC_MAX: "500"
         run: |
           echo "ZIP_FILE=$(ls *.zip)" >> "$GITHUB_ENV"
           echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+          # Nexus rejects a long file description with 422 "longer than max length"
+          # (wrath-tactics v1.37.0, 1207 chars; 885 still failed, 500 passes). Send only the "What's New" section, without the
+          # Markdown heading, cut at a line end below NEXUS_DESC_MAX characters.
+          gh release view "$TAG" --repo ${{ github.repository }} --json body --jq .body > body.md
+          python3 - <<'PY' > desc.txt
+          import os, re
+          body = open('body.md', encoding='utf-8').read().replace('\r\n', '\n')
+          limit = int(os.environ['NEXUS_DESC_MAX'])
+          m = re.search(r"^## What.s New\s*\n(.*?)(?=^## |\Z)", body, re.S | re.M)
+          text = (m.group(1) if m else body).strip()
+          if len(text) > limit:
+              cut = text[:limit - 1]
+              if '\n' in cut:
+                  cut = cut[:cut.rindex('\n')]
+              text = cut.rstrip() + '\n…'
+          print(text)
+          PY
           {
             echo "DESCRIPTION<<NEXUS_DESC_EOF"
-            gh release view "$TAG" --repo ${{ github.repository }} --json body --jq .body
+            cat desc.txt
             echo "NEXUS_DESC_EOF"
           } >> "$GITHUB_ENV"
 
