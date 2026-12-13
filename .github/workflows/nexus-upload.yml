@@ -36,12 +36,12 @@ jobs:
       - name: Get zip filename, version and description
         env:
           GH_TOKEN: ${{ github.token }}
-          NEXUS_DESC_MAX: "500"
+          NEXUS_DESC_MAX: "250"
         run: |
           echo "ZIP_FILE=$(ls *.zip)" >> "$GITHUB_ENV"
           echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
           # Nexus rejects a long file description with 422 "longer than max length"
-          # (wrath-tactics v1.37.0, 1207 chars; 885 still failed, 500 passes). Send only the "What's New" section, without the
+          # (wrath-tactics v1.37.0, 1207 chars; 885 still failed; v1.37.1: 412 failed, 213 passed). Send only the "What's New" section, without the
           # Markdown heading, cut at a line end below NEXUS_DESC_MAX characters.
           gh release view "$TAG" --repo ${{ github.repository }} --json body --jq .body > body.md
           python3 - <<'PY' > desc.txt
