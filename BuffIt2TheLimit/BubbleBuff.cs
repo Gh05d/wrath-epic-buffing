@@ -214,9 +214,22 @@ namespace BuffIt2TheLimit {
                 this.book = book;
             }
 
+            int level = (baseSpell ?? spell).SpellLevel;
+            // A spontaneous spell can sit in the same book at several levels (Spell Slot Freedom
+            // puts copies on higher levels). Each level has its own slots, so it needs its own
+            // provider. Compare levels, not the credits objects: prepared casters get a new
+            // credits object per memorized slot, and those must keep adding up in one provider.
+            bool spontaneousSlots = level > 0 && book != null && book.Blueprint.Spontaneous
+                && !book.Blueprint.IsArcanist && spell.MagicHackData == null;
+            bool otherLevelKnown = false;
+
             foreach (var buffer in CasterQueue) {
                 if (buffer.who == provider && buffer.book?.Blueprint.AssetGuid == book?.Blueprint.AssetGuid
-                    && buffer.SourceType == sourceType && buffer.SharesCreditsWith(credits)) {
+                    && buffer.SourceType == sourceType) {
+                    if (spontaneousSlots && buffer.SlottedSpell.SpellLevel != level) {
+                        otherLevelKnown = true;
+                        continue;
+                    }
                     if (!Key.Archmage && newCredit)
                         buffer.AddCredits(1);
                     return;
@@ -224,6 +237,8 @@ namespace BuffIt2TheLimit {
             }
 
             var providerHandle = new BuffProvider(credits) {
+                SlotLevel = otherLevelKnown ? level : 0,
+                SlotsPerDay = spontaneousSlots ? credits.Value : -1,
                 who = provider,
                 spent = 0,
                 clamp = creditClamp,
@@ -369,7 +384,11 @@ namespace BuffIt2TheLimit {
                     // Available Credit check incorporating Azata Zippy Magic
                     var numberOfSpellCastsByCaster = ActualCastQueue?.Where(x => x.Item2 == caster).Count() ?? 0;
                     var creditsNeeded = CreditsNeeded(caster.spell);
-                    var hasAvailableCredits = caster.AvailableCredits >= creditsNeeded || (caster.AvailableCredits < creditsNeeded && caster.AvailableCredits >= 0 && caster.AzataZippyMagic && numberOfSpellCastsByCaster % 2 == 1);
+                    // The secondary Zippy cast is free, it needs neither credits nor a slot
+                    bool isFreeZippyCast = caster.AzataZippyMagic && numberOfSpellCastsByCaster % 2 == 1;
+                    var hasAvailableCredits = isFreeZippyCast
+                        ? caster.AvailableCredits >= 0
+                        : caster.AvailableCredits >= creditsNeeded && caster.HasFreeSlot;
 
                     if (hasAvailableCredits) {
                         // Skip providers whose underlying spell/ability is no longer available
@@ -422,7 +441,7 @@ namespace BuffIt2TheLimit {
                 if (caster.SourceType == BuffSourceType.Equipment && !UseEquipment) continue;
 
                 var creditsNeeded = CreditsNeeded(caster.spell);
-                if (caster.AvailableCredits < creditsNeeded) continue;
+                if (caster.AvailableCredits < creditsNeeded || !caster.HasFreeSlot) continue;
                 if (!caster.SlottedSpell.IsAvailable) continue;
 
                 // Find a wanted target this caster can reach (game distributes to all allies)
@@ -488,6 +507,7 @@ namespace BuffIt2TheLimit {
             int creditsNeeded = caster.spell != null ? CreditsNeeded(caster.spell) : 1;
             if (caster.AvailableCredits < creditsNeeded) return $"credits {caster.AvailableCredits} < needed {creditsNeeded}";
 
+            if (!caster.HasFreeSlot) return "no free spell slot left";
             if (caster.SlottedSpell != null && !caster.SlottedSpell.IsAvailable) return "SlottedSpell not available";
 
             foreach (var t in wanted) {
@@ -641,7 +661,11 @@ namespace BuffIt2TheLimit {
                     if (!b.SelfCastOnly)
                         bScore += 10_000;
 
-                    return aScore - bScore;
+                    if (aScore != bScore) return aScore - bScore;
+
+                    // Same caster, same spell at several levels: lower slots first
+                    if (a.CharacterIndex != b.CharacterIndex) return a.CharacterIndex - b.CharacterIndex;
+                    return a.SlotLevel - b.SlotLevel;
                 } else {
                     return a.HeuristicPriority - b.HeuristicPriority;
                 }
@@ -674,7 +698,8 @@ namespace BuffIt2TheLimit {
         public CasterKey Key => new() {
             Name = who.UniqueId,
             Spellbook = book?.Blueprint.AssetGuid.m_Guid ?? Guid.Empty,
-            SourceType = SourceType
+            SourceType = SourceType,
+            SlotLevel = SlotLevel
         };
 
         public bool ArchmageArmor = false;
@@ -728,10 +753,23 @@ namespace BuffIt2TheLimit {
             this.credits = credits;
         }
 
-        // Lets AddProvider tell whether a would-be-duplicate registration is actually
-        // drawing from the same slot pool, or a distinct one (e.g. a spontaneous known
-        // spell made castable from a second spell level via Spell Slot Freedom).
-        internal bool SharesCreditsWith(IReactiveProperty<int> other) => ReferenceEquals(credits, other);
+        // Set only on the additional provider of a spontaneous spell known at several levels:
+        // the level of its slots. Part of the save key; 0 keeps the keys of older saves.
+        public int SlotLevel;
+
+        // Slots per day this provider's credits started from (spontaneous slots only, else -1).
+        public int SlotsPerDay = -1;
+
+        // Credits count the slots per day, planned casts already taken off. Slots spent since
+        // the last rest are only known to the spellbook, so without this check a half-used
+        // level gets all casts and the next level, scroll or caster never takes over.
+        internal bool HasFreeSlot {
+            get {
+                if (SlotsPerDay < 0) return true;
+                int spentToday = SlotsPerDay - book.GetSpontaneousSlots(book.GetSpellLevel(SlottedSpell));
+                return credits.Value - spentToday > 0;
+            }
+        }
 
         public int AvailableCredits {
             get {

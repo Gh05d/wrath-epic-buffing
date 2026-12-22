@@ -81,7 +81,7 @@ namespace BuffIt2TheLimit {
                     }
                     if (buff.Casters != null) {
                         buff.Casters = MapKeys(buff.Casters, k => k?.Name,
-                            (k, name) => new CasterKey { Name = name, Spellbook = k.Spellbook, SourceType = k.SourceType }, safe);
+                            (k, name) => new CasterKey { Name = name, Spellbook = k.Spellbook, SourceType = k.SourceType, SlotLevel = k.SlotLevel }, safe);
                     }
                 }
             }

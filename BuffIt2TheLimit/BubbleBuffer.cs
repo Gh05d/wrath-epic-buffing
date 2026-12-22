@@ -2073,9 +2073,13 @@ namespace BuffIt2TheLimit {
                 return indices;
             }
 
-            string ProviderDisplayName(BuffProvider provider) {
+            string ProviderDisplayName(BubbleBuff buff, BuffProvider provider) {
                 switch (provider.SourceType) {
                     case BuffSourceType.Spell:
+                        // Same spellbook at several levels (Spell Slot Freedom): name the level
+                        if (provider.book != null && buff.CasterQueue.Any(p => p.SlotLevel > 0
+                                && p.who == provider.who && p.book == provider.book))
+                            return string.Format("tooltip.source.spell".i8(), provider.book.Blueprint.DisplayName, provider.SlottedSpell.SpellLevel);
                         return provider.book != null ? $"{provider.book.Blueprint.DisplayName}" : "source.spell".i8();
                     case BuffSourceType.Scroll:
                         return "source.scroll".i8();
@@ -2619,7 +2623,7 @@ namespace BuffIt2TheLimit {
                     banAllRow.SetActive(multiProvider);
                     if (multiProvider) {
                         int providerPos = unitProviderIndices.IndexOf(SelectedCaster.Value);
-                        providerNameText.text = $"{ProviderDisplayName(who)} ({providerPos + 1}/{unitProviderIndices.Count})";
+                        providerNameText.text = $"{ProviderDisplayName(buff, who)} ({providerPos + 1}/{unitProviderIndices.Count})";
                         banAllToggle.isOn = unitProviderIndices.All(i => buff.CasterQueue[i].Banned);
                     }
 
@@ -3750,12 +3754,16 @@ namespace BuffIt2TheLimit {
         public Guid Spellbook;
         [JsonProperty]
         public BuffSourceType SourceType;
+        // See BuffProvider.SlotLevel. Left out of the JSON when 0.
+        [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+        public int SlotLevel;
 
         public override bool Equals(object obj) {
             return obj is CasterKey key &&
                    Name == key.Name &&
                    Spellbook.Equals(key.Spellbook) &&
-                   SourceType == key.SourceType;
+                   SourceType == key.SourceType &&
+                   SlotLevel == key.SlotLevel;
         }
 
         public override int GetHashCode() {
@@ -3763,6 +3771,7 @@ namespace BuffIt2TheLimit {
             hashCode = hashCode * -1521134295 + EqualityComparer<string>.Default.GetHashCode(Name);
             hashCode = hashCode * -1521134295 + Spellbook.GetHashCode();
             hashCode = hashCode * -1521134295 + SourceType.GetHashCode();
+            hashCode = hashCode * -1521134295 + SlotLevel.GetHashCode();
             return hashCode;
         }
     }

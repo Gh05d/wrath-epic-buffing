@@ -200,7 +200,11 @@ namespace BuffIt2TheLimit {
                     if (sourceItem == null || !sourceItem.IsSpendCharges) {
                         var credits = new ReactiveProperty<int>(500);
                         if (ability.Data.Resource != null) {
-                            credits.Value = ability.Data.Resource.GetMaxAmount(dude);
+                            // A fact can make the ability free: at will then, whatever the pool holds
+                            var resourceLogic = ability.Data.Blueprint.GetComponent<AbilityResourceLogic>();
+                            bool isFree = resourceLogic != null && resourceLogic.CalculateCost(ability.Data) <= 0;
+                            if (!isFree)
+                                credits.Value = ability.Data.Resource.GetMaxAmount(dude);
                         }
                         AddBuff(dude: dude,
                                 book: null,
