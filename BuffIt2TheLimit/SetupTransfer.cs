@@ -137,7 +137,7 @@ namespace BuffIt2TheLimit {
         }
 
         /// <summary>Every token still in the save, over all ID sites.</summary>
-        public static HashSet<string> CollectTokens(SavedBufferState s) {
+        public static HashSet<string> CollectTokens(SavedBufferState s, bool mounts = true) {
             var tokens = new HashSet<string>();
             if (s == null) return tokens;
             void Add(string id) {
@@ -156,7 +156,7 @@ namespace BuffIt2TheLimit {
                 foreach (var id in s.CasterRanks.Keys) Add(id);
             if (s.FuryWeaponPreference != null)
                 foreach (var id in s.FuryWeaponPreference.Keys) Add(id);
-            if (s.MountPreference != null) {
+            if (mounts && s.MountPreference != null) {
                 foreach (var kv in s.MountPreference) {
                     Add(kv.Key);
                     Add(kv.Value);
@@ -291,7 +291,7 @@ namespace BuffIt2TheLimit {
                 };
 
                 var safeName = string.Join("_", mainName.Split(Path.GetInvalidFileNameChars()));
-                var fileName = $"{safeName}-{DateTime.Now:yyyy-MM-dd-HHmm}.json";
+                var fileName = $"{safeName}-{DateTime.Now:yyyy-MM-dd-HHmmss}.json";
                 Directory.CreateDirectory(ExportsDir);
                 var path = Path.Combine(ExportsDir, fileName);
                 using (var writer = File.CreateText(path)) {
@@ -331,15 +331,16 @@ namespace BuffIt2TheLimit {
                     .ToDictionary(kv => kv.Key, kv => kv.Value);
                 if (matched.Count == 0) return 0;
 
+                var outsideMounts = CollectTokens(save, mounts: false);
                 MapIds(save, id => matched.TryGetValue(id, out var unitId) ? unitId : id);
 
-                // A mount preference waits until rider and pet are both there, so a
-                // matched token can still be in the save: count what really went away.
+                // A mount preference waits until rider and pet are both there, so a matched
+                // token can still be in the save: count only those that changed something.
                 var left = CollectTokens(save);
                 state.HasPendingTokens = left.Count > 0;
                 int resolved = 0;
                 foreach (var kv in matched) {
-                    if (left.Contains(kv.Key)) continue;
+                    if (left.Contains(kv.Key) && !outsideMounts.Contains(kv.Key)) continue;
                     resolved++;
                     var name = units.FirstOrDefault(u => u.UniqueId == kv.Value)?.CharacterName;
                     Main.Log($"[Import] resolved {kv.Key} → {name}");
@@ -407,7 +408,7 @@ namespace BuffIt2TheLimit {
                 return true;
             } catch (Exception ex) {
                 Main.Error(ex, $"[Import] {fileName} failed");
-                GameLog(string.Format("setup-import-rejected".i8(), fileName), Color.red);
+                GameLog(string.Format("setup-import-failed".i8(), fileName), Color.red);
                 return false;
             }
         }
@@ -434,6 +435,12 @@ namespace BuffIt2TheLimit {
                 s.MountPreference.Remove(rider);
             s.FuryWeaponPreference ??= new();
             s.ShortcutKeys ??= new();
+            // A value this version does not know would break the settings panel for good
+            var defaults = new SavedBufferState();
+            if (!Enum.IsDefined(typeof(SourcePriority), s.GlobalSourcePriority))
+                s.GlobalSourcePriority = defaults.GlobalSourcePriority;
+            if (!Enum.IsDefined(typeof(UmdMode), s.UmdMode))
+                s.UmdMode = defaults.UmdMode;
             s.Version = 1;
         }
 

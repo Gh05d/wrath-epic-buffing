@@ -148,6 +148,7 @@
   "setup-import-confirm": "Replace setup? Click again",
   "setup-import-empty": "No files in Mods/BuffIt2TheLimit/Exports",
   "setup-import-rejected": "Import failed: {0} is not a setup file of this mod version",
+  "setup-import-failed": "Import of {0} failed, the current setup stays",
   "setup-import-done": "Setup imported. Applied to {0} characters; waiting for: {1}",
   "setup-import-none-waiting": "nobody",
   "cat.Toggles": "Toggles",

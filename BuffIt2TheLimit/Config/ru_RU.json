@@ -148,6 +148,7 @@
   "setup-import-confirm": "Заменить? Нажмите ещё раз",
   "setup-import-empty": "В папке Mods/BuffIt2TheLimit/Exports нет файлов",
   "setup-import-rejected": "Импорт не удался: {0} не является файлом настроек этой версии мода",
+  "setup-import-failed": "Не удалось импортировать {0}, текущие настройки сохранены",
   "setup-import-done": "Настройки импортированы. Применено к персонажам: {0}; ожидают: {1}",
   "setup-import-none-waiting": "никто",
   "cat.Toggles": "Переключатели",

@@ -2971,22 +2971,36 @@ namespace BuffIt2TheLimit {
         /// writes the old in-memory buffs into the save.
         /// </summary>
         internal int ReloadAfterImport(SavedBufferState imported) {
-            save = imported;
-            state.SavedState = imported;
-            state.HasPendingTokens = true;
-            int applied = SetupTransfer.ResolvePending(state);
-            state.HasPendingTokens = SetupTransfer.CollectTokens(imported).Count > 0;
-
-            using (var settingsWriter = File.CreateText(SettingsPath)) {
-                JsonSerializer.CreateDefault().Serialize(settingsWriter, imported);
+            var previous = save;
+            int applied;
+            try {
+                applied = Use(imported);
+            } catch {
+                // Never leave the new save paired with the old buff list: the next Save()
+                // would mix the two setups.
+                Use(previous);
+                throw;
             }
-
-            state.InputDirty = true;
-            state.Recalculate(false);
             // The click that started the import comes from a button inside the window,
             // so the window is rebuilt one frame later, not inside that callback.
             if (WindowCreated && Root != null)
                 StartCoroutine(RebuildWindowNextFrame());
+            return applied;
+        }
+
+        private int Use(SavedBufferState setup) {
+            save = setup;
+            state.SavedState = setup;
+            state.HasPendingTokens = true;
+            int applied = SetupTransfer.ResolvePending(state);
+            state.HasPendingTokens = SetupTransfer.CollectTokens(setup).Count > 0;
+
+            using (var settingsWriter = File.CreateText(SettingsPath)) {
+                JsonSerializer.CreateDefault().Serialize(settingsWriter, setup);
+            }
+
+            state.InputDirty = true;
+            state.Recalculate(false);
             return applied;
         }
 
@@ -3757,6 +3771,9 @@ namespace BuffIt2TheLimit {
         // See BuffProvider.SlotLevel. Left out of the JSON when 0.
         [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
         public int SlotLevel;
+
+        public CasterKey WithSlotLevel(int level) =>
+            new() { Name = Name, Spellbook = Spellbook, SourceType = SourceType, SlotLevel = level };
 
         public override bool Equals(object obj) {
             return obj is CasterKey key &&

@@ -37,8 +37,6 @@ namespace BuffIt2TheLimit {
 
         public IEnumerator CreateSpellCastRoutine(List<CastTask> tasks) {
             var handlers = new List<EngineCastingHandler>();
-            bool inCapital = Game.Instance.Player.CapitalPartyMode;
-            if (inCapital) CapitalMassBuff.Active++;
             try {
                 var tasks_WithRetentions = tasks.Where(x => x.Retentions.Any);
                 var batches_WithoutRetentions = tasks.Where(x => !x.Retentions.Any).Chunk(BATCH_SIZE);
@@ -66,7 +64,6 @@ namespace BuffIt2TheLimit {
                     yield return null;
                 }
             } finally {
-                if (inCapital) CapitalMassBuff.Active--;
                 // Sweep handlers the game never finalized — instant Rulebook.Trigger
                 // casts don't always get an AbilityExecutionProcess, and cancelled
                 // casts never reach HandleExecutionProcessEnd. EnsureFinalized is

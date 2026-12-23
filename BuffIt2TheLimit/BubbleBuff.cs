@@ -281,7 +281,8 @@ namespace BuffIt2TheLimit {
                     SetUnitWants(u, true);
             }
             if (state.IgnoreForOverwriteCheck != null) {
-                IgnoreForOverwriteCheck = state.IgnoreForOverwriteCheck.Select(gstr => Guid.Parse(gstr)).ToHashSet();
+                IgnoreForOverwriteCheck = state.IgnoreForOverwriteCheck.Select(gstr => Guid.TryParse(gstr, out var guid) ? guid : Guid.Empty)
+                    .Where(guid => guid != Guid.Empty).ToHashSet();
             }
             UseSpells = state.UseSpells;
             UseScrolls = state.UseScrolls;
@@ -293,7 +294,10 @@ namespace BuffIt2TheLimit {
             DeactivateAfterCombat = state.DeactivateAfterCombat;
             SetHidden(HideReason.Blacklisted, state.Blacklisted);
             foreach (var caster in CasterQueue) {
-                if (state.Casters.TryGetValue(caster.Key, out var casterState)) {
+                // The first load with one provider per spell level: a higher level takes over
+                // what was set for the caster, or a banned caster would start casting again
+                if (state.Casters.TryGetValue(caster.Key, out var casterState)
+                    || (caster.SlotLevel > 0 && state.Casters.TryGetValue(caster.Key.WithSlotLevel(0), out casterState))) {
                     caster.Banned = casterState.Banned;
                     caster.CustomCap = casterState.Cap;
                     caster.PriorityOverride = casterState.PriorityOverride;

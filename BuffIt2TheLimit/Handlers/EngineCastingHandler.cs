@@ -284,6 +284,8 @@ namespace BuffIt2TheLimit.Handlers {
                             }
                         }
 
+                        CapitalMassBuff.Mark(Context);
+
                         // Check for needed arcanist reservoir points
                         // Don't spend points if this is an Azata Zippy Magic secondary cast
                         if (ArcaneReservoirPointsNeeded > 0 && !IsAzataZippyMagicSecondaryCast) {

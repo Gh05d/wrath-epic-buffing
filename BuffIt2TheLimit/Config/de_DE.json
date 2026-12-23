@@ -149,6 +149,7 @@
   "setup-import-confirm": "Setup ersetzen? Erneut klicken",
   "setup-import-empty": "Keine Dateien in Mods/BuffIt2TheLimit/Exports",
   "setup-import-rejected": "Import fehlgeschlagen: {0} ist keine Setup-Datei dieser Mod-Version",
+  "setup-import-failed": "Import von {0} fehlgeschlagen, das bisherige Setup bleibt",
   "setup-import-done": "Setup importiert. Auf {0} Charaktere angewendet; wartet auf: {1}",
   "setup-import-none-waiting": "niemanden",
   "cat.Toggles": "Toggles",

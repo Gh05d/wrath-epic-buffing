@@ -148,6 +148,7 @@
   "setup-import-confirm": "Remplacer ? Cliquer à nouveau",
   "setup-import-empty": "Aucun fichier dans Mods/BuffIt2TheLimit/Exports",
   "setup-import-rejected": "Échec de l'import : {0} n'est pas un fichier de configuration de cette version du mod",
+  "setup-import-failed": "Échec de l'import de {0}, la configuration actuelle est conservée",
   "setup-import-done": "Configuration importée. Appliquée à {0} personnages ; en attente : {1}",
   "setup-import-none-waiting": "personne",
   "cat.Toggles": "Bascules",

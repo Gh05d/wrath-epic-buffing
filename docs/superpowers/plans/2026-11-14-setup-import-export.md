@@ -148,14 +148,16 @@
 
 ### Task 5: In-game verification (Deck, DevBridge)
 
+**Status 2026-12-23:** run on the Deck. Export, import, waiting companions, rejected files, an export and a foreign import in Drezen and a failure in the middle of an import all behave as specified. Not run: the "change stays after a reload" part of Step 4 and the German-width check of Step 6 (screenshots exist in English only).
+
 **Status 2026-11-14:** Tasks 1-4 are implemented and committed (6f4e932, a759bea, 3530552, f7505c8 and the follow-up fix). Deviation: the locale keys of Task 4 Step 1 went in with Task 2, because `Export()` already reads two of them. The nine self-test cases pass off-game (the pure mapping code compiled with stub save types on .NET 8); the in-game run below is still open, the Deck was in use.
 
 Needs the Deck free (check for a running game and ask the user first). Skill: `pathfinder-mods/.claude/skills/testing-mods-in-game/SKILL.md`. Deploy with `timeout 240 ./deploy.sh`.
 
-- [ ] **Step 1:** `invoke BuffIt2TheLimit.SetupTransfer.SelfTest` → `PASS 9/9`; the nine case lines are in `Player.log`.
-- [ ] **Step 2 (spec check 1):** in a save with a configured setup: `invoke BuffIt2TheLimit.SetupTransfer.Export`, read the file (no GUID-shaped unit IDs left in `Wanted`/`Casters`/`CasterRanks`/`MountPreference`), `invoke …Import <path>`; the settings file equals its pre-import copy apart from key order, `CollectTokens` is empty, the game log names the applied count, a backup file exists.
-- [ ] **Step 3 (spec check 2):** edit the export: one `@comp` token to a GUID of a companion not in the party, import → that entry is listed as waiting and stays in the settings file; `[Import] resolved` appears for the others only.
+- [x] **Step 1:** `invoke BuffIt2TheLimit.SetupTransfer.SelfTest` → `PASS 9/9`; the nine case lines are in `Player.log`.
+- [x] **Step 2 (spec check 1):** in a save with a configured setup: `invoke BuffIt2TheLimit.SetupTransfer.Export`, read the file (no GUID-shaped unit IDs left in `Wanted`/`Casters`/`CasterRanks`/`MountPreference`), `invoke …Import <path>`; the settings file equals its pre-import copy apart from key order, `CollectTokens` is empty, the game log names the applied count, a backup file exists.
+- [x] **Step 3 (spec check 2):** edit the export: one `@comp` token to a GUID of a companion not in the party, import → that entry is listed as waiting and stays in the settings file; `[Import] resolved` appears for the others only.
 - [ ] **Step 4 (spec check 3, anti-goal):** after resolution change one resolved character's assignment in the window, reopen the window three times, reload the save → the change stays; no further `[Import] resolved` lines.
-- [ ] **Step 5 (spec check 4):** import a file with `"Format": "other"` and a non-JSON file → red game-log message, settings file byte-identical, no new backup.
+- [x] **Step 5 (spec check 4):** import a file with `"Format": "other"` and a non-JSON file → red game-log message, settings file byte-identical, no new backup.
 - [ ] **Step 6:** screenshot of the settings panel with both buttons and the open file list; check layout in the German locale width.
-- [ ] **Step 7:** `bash bridge.sh quit`. Record the result in `claude-context/gotchas-ui.md` or `architecture.md` only if a new gotcha came up.
+- [x] **Step 7:** `bash bridge.sh quit`. Record the result in `claude-context/gotchas-ui.md` or `architecture.md` only if a new gotcha came up.

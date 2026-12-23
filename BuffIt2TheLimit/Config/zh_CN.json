@@ -148,6 +148,7 @@
   "setup-import-confirm": "替换配置？再次点击",
   "setup-import-empty": "Mods/BuffIt2TheLimit/Exports 中没有文件",
   "setup-import-rejected": "导入失败：{0} 不是此模组版本的配置文件",
+  "setup-import-failed": "导入 {0} 失败，保留当前配置",
   "setup-import-done": "配置已导入。已应用于 {0} 个角色；等待中：{1}",
   "setup-import-none-waiting": "无",
   "cat.Toggles": "切换",

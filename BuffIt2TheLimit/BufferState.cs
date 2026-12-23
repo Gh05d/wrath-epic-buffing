@@ -202,7 +202,13 @@ namespace BuffIt2TheLimit {
                         if (ability.Data.Resource != null) {
                             // A fact can make the ability free: at will then, whatever the pool holds
                             var resourceLogic = ability.Data.Blueprint.GetComponent<AbilityResourceLogic>();
-                            bool isFree = resourceLogic != null && resourceLogic.CalculateCost(ability.Data) <= 0;
+                            bool isFree = false;
+                            try {
+                                isFree = resourceLogic != null && resourceLogic.CalculateCost(ability.Data) <= 0;
+                            } catch (Exception ex) {
+                                // Must not take the unit's other abilities down with it
+                                Main.Error(ex, $"ability cost of {ability.Blueprint?.name}");
+                            }
                             if (!isFree)
                                 credits.Value = ability.Data.Resource.GetMaxAmount(dude);
                         }
