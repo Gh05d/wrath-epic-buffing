@@ -162,8 +162,10 @@ namespace BuffIt2TheLimit {
             StartCoroutine(BuffExecutor.WithDeferredLog(castingCoroutine, tasks, title, attempted, skipped, tooltip));
         }
 
+        // Companions are spread across the capital: with animations they would walk through
+        // the whole city to reach their targets, so casts there are always instant.
         public static IBuffExecutionEngine Engine =>
-            GlobalBubbleBuffer.Instance.SpellbookController.state.VerboseCasting 
+            GlobalBubbleBuffer.Instance.SpellbookController.state.VerboseCasting && !Game.Instance.Player.CapitalPartyMode
                 ? new AnimatedExecutionEngine() 
                 : new InstantExecutionEngine();
     }

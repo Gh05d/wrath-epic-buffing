@@ -4461,8 +4461,20 @@ namespace BuffIt2TheLimit {
         public static Dictionary<string, UnitEntityData> GroupById = new();
         public static bool ShowReserve = false;
 
+        // In the capital (Drezen) the game only counts the main character as the party, and
+        // while the spellbook is open ActualGroup adds everyone in reserve. PartyCharacters keeps
+        // the companions of the current party, who still walk around in the city.
+        private static List<UnitEntityData> ActiveCharacters() {
+            var player = Game.Instance.Player;
+            if (player.CapitalPartyMode) {
+                var party = player.PartyCharacters.Select(r => r.Value).Where(u => u != null && u.IsInGame).ToList();
+                if (party.Count > 0) return party;
+            }
+            return Game.Instance.SelectionCharacter.ActualGroup;
+        }
+
         public static void RefreshGroup() {
-            var baseGroup = Game.Instance.SelectionCharacter.ActualGroup;
+            var baseGroup = ActiveCharacters();
             var result = new List<UnitEntityData>(baseGroup);
 
             foreach (var unit in baseGroup) {

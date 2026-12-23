@@ -226,6 +226,8 @@ namespace BuffIt2TheLimit {
             }
             var player = Game.Instance.Player;
             foreach (var unit in player.Party) AddWithPets(unit);
+            // Party holds only the main character in the capital, PartyCharacters everyone
+            foreach (var reference in player.PartyCharacters) AddWithPets(reference.Value);
             foreach (var unit in player.RemoteCompanions) AddWithPets(unit);
             return result;
         }
